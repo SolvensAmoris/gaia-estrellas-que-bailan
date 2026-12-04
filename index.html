@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Laboratorio interactivo sobre la animación de Gaia (ESA, Gaia Data Release 4): cómo se construye una representación científica a partir de mediciones reales — paralaje, movimiento propio y sonificación de 8.000 estrellas observadas entre 2014 y 2020." />
+    <meta property="og:title" content="Gaia: estrellas que bailan" />
+    <meta property="og:description" content="Estrellas que bailan, datos que se traducen. Qué conserva, qué transforma y qué deja fuera una representación científica, con el material oficial de la ESA." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://solvensamoris.github.io/gaia-estrellas-que-bailan/assets/gaia-cielo.jpg" />
+    <meta property="og:image:alt" content="Mapa de todo el cielo construido con datos de Gaia, con la banda de la Vía Láctea" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:," />
+    <title>Gaia: estrellas que bailan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #edf0f5;
+        --surface: #ffffff;
+        --surface-2: #e3e9f2;
+        --ink: #101725;
+        --muted: #48566c;
+        --line: #ccd5e2;
+        --accent: #a8740d;
+        --accent-ink: #7c5605;
+        --blue: #2f6fb4;
+        --sky: #060b18;
+        --sky-2: #0a1224;
+        --sky-ink: #e9eef9;
+        --sky-muted: #93a5c4;
+        --sky-line: #26355a;
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #05080f;
+          --surface: #0b1120;
+          --surface-2: #101a30;
+          --ink: #e9edf6;
+          --muted: #9aa7bd;
+          --line: #22304a;
+          --accent: #e8b34b;
+          --accent-ink: #e8b34b;
+          --blue: #8fc1f2;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "IBM Plex Sans", system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { color: var(--blue); }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+      .kicker {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+
+      /* ---------- Hero ---------- */
+      .hero { padding: 56px 0 8px; }
+      .hero h1 {
+        font-family: "IBM Plex Serif", Georgia, serif;
+        font-weight: 700;
+        font-size: clamp(2.4rem, 6.5vw, 4.3rem);
+        line-height: 1.04;
+        margin: 14px 0 18px;
+        letter-spacing: -0.01em;
+      }
+      .hero h1 em { font-style: italic; color: var(--accent-ink); }
+      .hero .lede {
+        font-size: clamp(1.05rem, 2.2vw, 1.28rem);
+        line-height: 1.6;
+        color: var(--muted);
+        max-width: 46rem;
+        margin: 0 0 10px;
+      }
+      .hero .lede strong { color: var(--ink); font-weight: 600; }
+
+      /* ---------- Sky lab ---------- */
+      .sky-panel {
+        margin-top: 30px;
+        background: var(--sky);
+        color: var(--sky-ink);
+        border-radius: 18px;
+        overflow: hidden;
+        border: 1px solid var(--sky-line);
+      }
+      .sky-head {
+        display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; justify-content: space-between;
+        padding: 16px 20px 4px;
+      }
+      .sky-head .t { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sky-muted); }
+      .sky-head .clock { font-family: "IBM Plex Mono", monospace; font-size: 0.85rem; color: var(--sky-ink); }
+      .sky-head .clock b { color: #e8b34b; font-weight: 600; }
+      .sky-stage { position: relative; }
+      canvas#sky { display: block; width: 100%; height: 400px; }
+      @media (max-width: 640px) { canvas#sky { height: 300px; } }
+      .sky-controls {
+        display: grid; grid-template-columns: 1fr 1fr auto; gap: 18px 26px;
+        padding: 16px 20px 20px; border-top: 1px solid var(--sky-line);
+        background: var(--sky-2);
+        align-items: end;
+      }
+      @media (max-width: 820px) { .sky-controls { grid-template-columns: 1fr; } }
+      .ctl label {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+        font-size: 0.9rem; font-weight: 600; margin-bottom: 6px;
+      }
+      .ctl label output { font-family: "IBM Plex Mono", monospace; font-weight: 600; color: #e8b34b; font-size: 0.95rem; white-space: nowrap; }
+      .ctl .hint { font-size: 0.8rem; color: var(--sky-muted); margin-top: 4px; line-height: 1.45; }
+      input[type="range"] { width: 100%; accent-color: #e8b34b; min-height: 2.25rem; cursor: pointer; }
+      .sky-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+      .btn {
+        font: inherit; font-size: 0.92rem; font-weight: 600;
+        border-radius: 10px; border: 1px solid var(--sky-line);
+        background: transparent; color: var(--sky-ink);
+        padding: 9px 16px; cursor: pointer; min-height: 44px;
+      }
+      .btn:hover { border-color: #e8b34b; }
+      .btn.primary { background: #e8b34b; border-color: #e8b34b; color: #171106; }
+      .btn.primary:hover { background: #f2c464; }
+      .sky-note { padding: 0 20px 18px; background: var(--sky-2); font-size: 0.86rem; color: var(--sky-muted); line-height: 1.55; }
+      .sky-note strong { color: var(--sky-ink); }
+
+      /* ---------- Stats ---------- */
+      .stats {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+        background: var(--line); border: 1px solid var(--line); border-radius: var(--radius);
+        overflow: hidden; margin: 26px 0 0;
+      }
+      @media (max-width: 820px) { .stats { grid-template-columns: 1fr 1fr; } }
+      .stat { background: var(--surface); padding: 18px 20px; }
+      .stat .n { font-family: "IBM Plex Serif", serif; font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+      .stat .n span { color: var(--accent-ink); }
+      .stat .d { font-size: 0.86rem; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+
+      /* ---------- Sections ---------- */
+      section { padding: 58px 0 6px; }
+      .sec-head { max-width: 48rem; }
+      .sec-head h2 {
+        font-family: "IBM Plex Serif", Georgia, serif;
+        font-size: clamp(1.7rem, 4vw, 2.5rem); font-weight: 700; line-height: 1.15;
+        margin: 10px 0 12px;
+      }
+      .sec-head p { color: var(--muted); margin: 0; font-size: 1.03rem; }
+      .sec-head p strong { color: var(--ink); }
+
+      figure.mapfig { margin: 30px 0 0; }
+      figure.mapfig .frame { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+      figure.mapfig img { display: block; width: 100%; height: auto; }
+      figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 10px; line-height: 1.55; max-width: 52rem; }
+      figcaption .cred { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; }
+
+      .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+      .cta {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-weight: 600; font-size: 0.98rem; text-decoration: none;
+        border-radius: 10px; padding: 11px 20px; min-height: 48px;
+        background: var(--ink); color: var(--bg);
+      }
+      .cta.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+      .cta:hover { opacity: 0.88; }
+
+      /* ---------- Chain ---------- */
+      .chain-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+      .step-btn {
+        font: inherit; font-size: 0.9rem; font-weight: 600;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 44px;
+        display: inline-flex; align-items: center; gap: 8px;
+      }
+      .step-btn .num { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--accent-ink); font-weight: 600; }
+      .step-btn[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .step-btn[aria-selected="true"] .num { color: var(--accent); }
+      .chain-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 26px; margin-top: 20px; align-items: start; }
+      @media (max-width: 860px) { .chain-grid { grid-template-columns: 1fr; } }
+      .chain-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 26px 28px;
+      }
+      .chain-card h3 { font-family: "IBM Plex Serif", serif; font-size: 1.45rem; margin: 0 0 6px; font-weight: 700; }
+      .chain-card .what { font-size: 1.02rem; margin: 0 0 18px; }
+      .chain-rows { display: grid; gap: 14px; }
+      .chain-rows .row { border-top: 1px dashed var(--line); padding-top: 12px; }
+      .chain-rows .k { font-family: "IBM Plex Mono", monospace; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); font-weight: 600; display: block; margin-bottom: 3px; }
+      .chain-rows p { margin: 0; font-size: 0.96rem; color: var(--muted); }
+      .chain-rows p strong { color: var(--ink); }
+      figure.ship { margin: 0; }
+      figure.ship .frame { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+      figure.ship img { display: block; width: 100%; height: auto; }
+
+      /* ---------- Precisions ---------- */
+      .prec-list { margin-top: 30px; display: grid; gap: 16px; }
+      .prec {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 24px 26px; display: grid; grid-template-columns: 64px 1fr; gap: 6px 20px;
+      }
+      @media (max-width: 640px) { .prec { grid-template-columns: 1fr; } }
+      .prec .big-num { font-family: "IBM Plex Serif", serif; font-size: 2.2rem; font-weight: 700; color: var(--accent-ink); line-height: 1; }
+      .prec h3 { font-family: "IBM Plex Serif", serif; font-size: 1.3rem; margin: 2px 0 8px; font-weight: 700; }
+      .prec .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; grid-column: 2; }
+      @media (max-width: 640px) { .prec .cols { grid-column: 1; grid-template-columns: 1fr; } }
+      .prec .k { font-family: "IBM Plex Mono", monospace; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 3px; }
+      .prec .parece .k { color: var(--muted); }
+      .prec .es .k { color: var(--accent-ink); }
+      .prec p { margin: 0; font-size: 0.97rem; }
+      .prec .parece p { color: var(--muted); }
+
+      /* ---------- Sonification ---------- */
+      .soni-panel {
+        margin-top: 28px; background: var(--sky); color: var(--sky-ink);
+        border: 1px solid var(--sky-line); border-radius: 18px; overflow: hidden;
+      }
+      .soni-map { padding: 22px 24px 6px; }
+      .soni-map h3 { margin: 0 0 12px; font-size: 1rem; font-family: "IBM Plex Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sky-muted); font-weight: 600; }
+      .map-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 22px; }
+      .map-row { font-size: 0.92rem; border-top: 1px solid var(--sky-line); padding-top: 9px; line-height: 1.5; }
+      .map-row b { color: #e8b34b; font-weight: 600; }
+      .map-row span { color: var(--sky-muted); }
+      .star-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; padding: 20px 24px 6px; }
+      .star-btn {
+        font: inherit; text-align: left; cursor: pointer;
+        background: var(--sky-2); border: 1px solid var(--sky-line); border-radius: 12px;
+        color: var(--sky-ink); padding: 13px 15px; min-height: 76px;
+      }
+      .star-btn:hover, .star-btn.playing { border-color: #e8b34b; }
+      .star-btn .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 10px 2px rgba(255,255,255,0.15); }
+      .star-btn .nm { font-weight: 700; font-size: 0.98rem; }
+      .star-btn .meta { display: block; font-family: "IBM Plex Mono", monospace; font-size: 0.74rem; color: var(--sky-muted); margin-top: 5px; line-height: 1.5; }
+      .soni-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 24px 8px; }
+      .soni-readout {
+        margin: 8px 24px 0; font-family: "IBM Plex Mono", monospace; font-size: 0.86rem;
+        color: var(--sky-ink); min-height: 1.6em;
+      }
+      .soni-readout b { color: #e8b34b; }
+      .soni-note { padding: 10px 24px 22px; font-size: 0.86rem; color: var(--sky-muted); line-height: 1.55; }
+      .soni-note strong { color: var(--sky-ink); }
+
+      /* ---------- Conserva / transforma / deja fuera ---------- */
+      .ctf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+      @media (max-width: 860px) { .ctf { grid-template-columns: 1fr; } }
+      .ctf .col { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; }
+      .ctf h3 { font-family: "IBM Plex Serif", serif; font-size: 1.25rem; margin: 0 0 4px; font-weight: 700; }
+      .ctf .sub { font-size: 0.88rem; color: var(--muted); margin: 0 0 14px; }
+      .ctf ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; }
+      .ctf li { font-size: 0.95rem; line-height: 1.5; padding-left: 18px; position: relative; }
+      .ctf li::before { content: ""; position: absolute; left: 0; top: 0.52em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+      .ctf li b { font-weight: 600; }
+
+      /* ---------- Closing ---------- */
+      .closing { padding: 64px 0 10px; }
+      .closing blockquote {
+        margin: 0; font-family: "IBM Plex Serif", Georgia, serif;
+        font-size: clamp(1.5rem, 3.6vw, 2.3rem); line-height: 1.35; font-weight: 600;
+        max-width: 56rem;
+      }
+      .closing blockquote em { color: var(--accent-ink); font-style: italic; }
+      .closing p { color: var(--muted); max-width: 46rem; margin: 22px 0 0; font-size: 1.03rem; }
+      .closing p strong { color: var(--ink); }
+      .thesis {
+        margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px;
+        font-family: "IBM Plex Mono", monospace; font-size: 0.9rem; font-weight: 600;
+      }
+      .thesis span { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 9px 18px; }
+      .thesis span i { font-style: normal; color: var(--accent-ink); }
+
+      footer {
+        margin-top: 60px; border-top: 1px solid var(--line); padding: 28px 0 46px;
+        font-size: 0.88rem; color: var(--muted);
+      }
+      footer h3 { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); margin: 0 0 10px; }
+      footer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+      footer p { max-width: 52rem; line-height: 1.6; }
+      footer .credit {
+        margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--line);
+        font-size: 1rem; color: var(--ink); line-height: 1.5;
+      }
+      footer .credit strong { font-weight: 700; }
+      footer .credit .by { color: var(--muted); }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>
+      <p style="max-width:1120px;margin:16px auto;padding:14px 20px;font-family:system-ui,sans-serif;background:#fff3cd;color:#171106;border:1px solid #e8b34b;border-radius:10px;">
+        La animación del cielo y la demostración de sonificación de esta página requieren JavaScript. Activa JavaScript para explorar el laboratorio interactivo; el resto del texto sigue siendo legible.
+      </p>
+    </noscript>
+    <main class="wrap">
+
+      <!-- ================= HERO ================= -->
+      <header class="hero">
+        <p class="kicker">ESA · Gaia Data Release 4 · 2 de diciembre de 2026</p>
+        <h1>Estrellas que bailan,<br />datos que <em>se traducen</em></h1>
+        <p class="lede">
+          La ESA publicó una animación en la que miles de estrellas se desplazan por el cielo
+          y, de fondo, <strong>se las escucha</strong>. No hay nada extraño en las estrellas:
+          lo extraordinario es que el video permite ver, casi paso a paso, <strong>cómo se
+          construye una representación científica</strong> a partir de mediciones reales —
+          qué conserva del fenómeno, qué transforma y qué deja fuera.
+        </p>
+        <p class="lede">
+          Esta página reconstruye esa cadena con el material oficial de la ESA,
+          <em>“Gaia sees – and hears – stars dancing across the sky”</em>, y con las
+          precisiones necesarias para no confundir el mapa con el territorio.
+        </p>
+
+        <div class="sky-panel" aria-label="Laboratorio visual de movimiento estelar">
+          <div class="sky-head">
+            <span class="t">Laboratorio · el baile, bajo tu control</span>
+            <span class="clock">Tiempo simulado: <b id="clockOut">mes 0 de 66</b> · 2014–2020</span>
+          </div>
+          <div class="sky-stage">
+            <canvas id="sky" aria-label="Campo de estrellas animado: cada estrella se desplaza según su movimiento propio y oscila por paralaje, con la amplificación que elijas"></canvas>
+          </div>
+          <div class="sky-controls">
+            <div class="ctl">
+              <label for="ampPar">Paralaje <output id="ampParOut" for="ampPar">×500.000</output></label>
+              <input type="range" id="ampPar" min="0" max="100" value="100" step="1" />
+              <p class="hint">El bamboleo anual aparente de la estrella al observarla desde distintos puntos de la órbita. La ESA lo amplificó ×500.000.</p>
+            </div>
+            <div class="ctl">
+              <label for="ampPm">Movimiento propio <output id="ampPmOut" for="ampPm">×100.000</output></label>
+              <input type="range" id="ampPm" min="0" max="100" value="100" step="1" />
+              <p class="hint">El desplazamiento angular real de la estrella sobre el cielo. La ESA lo amplificó ×100.000.</p>
+            </div>
+            <div class="sky-btns">
+              <button class="btn" id="btnReal" type="button">Escala real (×1)</button>
+              <button class="btn" id="btnEsa" type="button">Como el video de la ESA</button>
+              <button class="btn primary" id="btnPlay" type="button" aria-pressed="true">Pausar</button>
+            </div>
+          </div>
+          <p class="sky-note">
+            Prueba primero la <strong>escala real</strong>: no verás nada moverse. Eso no es un fallo —
+            es el dato. A escala real, estos desplazamientos son demasiado pequeños para percibirlos
+            en un video. <strong>Amplificar no falsifica la animación: es una decisión documentada</strong>
+            para hacer visible lo medido. Recreación con fines ilustrativos; no usa datos del catálogo Gaia.
+          </p>
+        </div>
+
+        <div class="stats" aria-label="Cifras del material de la ESA">
+          <div class="stat"><div class="n">8.000</div><div class="d">estrellas en la muestra animada, elegidas al azar del catálogo</div></div>
+          <div class="stat"><div class="n">2.800 <span>millones</span></div><div class="d">de estrellas y otros objetos celestes en el catálogo científico del DR4</div></div>
+          <div class="stat"><div class="n">66 <span>meses</span></div><div class="d">de movimientos rastreados, de 2014 a 2020</div></div>
+          <div class="stat"><div class="n">×500.000 <span>/ ×100.000</span></div><div class="d">amplificación del paralaje y del movimiento propio en el video</div></div>
+        </div>
+      </header>
+
+      <!-- ================= EL VIDEO ================= -->
+      <section aria-labelledby="h-video">
+        <div class="sec-head">
+          <p class="kicker">El material</p>
+          <h2 id="h-video">Un video que muestra sus propias costuras</h2>
+          <p>
+            La animación de la ESA sigue el movimiento de las 8.000 estrellas sobre el cielo completo,
+            tal como se ve desde la perspectiva de la nave Gaia. Sus trayectorias forman remolinos y
+            bucles porque combinan dos componentes: el <strong>movimiento propio</strong> —el desplazamiento
+            real de la estrella— y el <strong>paralaje</strong> —el bamboleo aparente anual que produce
+            observarla mientras Gaia acompaña a la Tierra alrededor del Sol—. La línea curva amarilla
+            del video es la eclíptica, el camino aparente del Sol sobre la esfera celeste.
+          </p>
+        </div>
+        <figure class="mapfig">
+          <div class="frame">
+            <img src="assets/gaia-cielo.jpg" alt="Mapa de todo el cielo construido con datos de Gaia: la banda luminosa de la Vía Láctea cruza el centro, con franjas oscuras de polvo y las dos Nubes de Magallanes abajo a la derecha" width="960" height="540" />
+          </div>
+          <figcaption>
+            El cielo completo según Gaia, en la imagen de fondo que usa la propia animación.
+            Ni siquiera esto es “una foto del cielo”: cada píxel es luz <em>medida y acumulada</em>
+            por el instrumento a lo largo de años, proyectada sobre una esfera.
+            <span class="cred">Crédito: ESA/Gaia/DPAC.</span>
+          </figcaption>
+        </figure>
+        <div class="cta-row">
+          <a class="cta" href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-sees-and-hears-stars-dancing-across-the-sky" target="_blank" rel="noopener">Ver el video y la ficha técnica en la ESA ↗</a>
+        </div>
+      </section>
+
+      <!-- ================= LA CADENA ================= -->
+      <section aria-labelledby="h-cadena">
+        <div class="sec-head">
+          <p class="kicker">La reconstrucción</p>
+          <h2 id="h-cadena">La cadena: de la estrella al sonido</h2>
+          <p>
+            Entre la estrella y lo que ves y oyes en la pantalla no hay un salto: hay una
+            <strong>cadena de transformaciones</strong>, cada una con una función y unas reglas.
+            Recórrela paso a paso.
+          </p>
+        </div>
+
+        <div class="chain-steps" role="tablist" aria-label="Pasos de la cadena de representación" id="chainSteps"></div>
+
+        <div class="chain-grid">
+          <article class="chain-card" aria-live="polite">
+            <h3 id="chainTitle"></h3>
+            <p class="what" id="chainWhat"></p>
+            <div class="chain-rows">
+              <div class="row"><span class="k">Qué se conserva</span><p id="chainKeeps"></p></div>
+              <div class="row"><span class="k">La regla del paso</span><p id="chainRule"></p></div>
+              <div class="row"><span class="k">Qué puede perderse</span><p id="chainLoses"></p></div>
+            </div>
+          </article>
+          <figure class="ship">
+            <div class="frame">
+              <img src="assets/gaia-observatorio.jpg" alt="Ilustración artística del observatorio espacial Gaia con su gran parasol circular, frente a la banda de la Vía Láctea" width="391" height="500" loading="lazy" />
+            </div>
+            <figcaption>
+              Gaia, el instrumento en mitad de la cadena. Y una precisión que aplica a todo lo demás:
+              esto también es una representación — una <em>ilustración artística</em>, porque nadie
+              fotografió a la nave ahí fuera.
+              <span class="cred">Crédito: ESA.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ================= PRECISIONES ================= -->
+      <section aria-labelledby="h-precisiones">
+        <div class="sec-head">
+          <p class="kicker">Para no introducir errores</p>
+          <h2 id="h-precisiones">Cuatro precisiones</h2>
+          <p>
+            La descripción técnica de la ESA confirma el contenido del video, pero hay cuatro puntos
+            donde una lectura rápida introduce errores. Son el corazón de esta página:
+            <strong>en cada uno, lo que parece no es exactamente lo que es.</strong>
+          </p>
+        </div>
+
+        <div class="prec-list">
+          <article class="prec">
+            <div class="big-num">1</div>
+            <div>
+              <h3>Movimiento propio ≠ velocidad completa</h3>
+              <div class="cols">
+                <div class="parece"><span class="k">Lo que parece</span><p>Que el baile muestra cómo se mueve la estrella por el espacio, entero y verdadero.</p></div>
+                <div class="es"><span class="k">Lo que es</span><p>El movimiento propio es solo el <strong>desplazamiento angular sobre el cielo</strong>: una componente del movimiento real. Falta la componente radial —si se acerca o se aleja de nosotros—, que exige información <strong>espectroscópica</strong>. Sin ella, el movimiento tridimensional queda incompleto.</p></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="prec">
+            <div class="big-num">2</div>
+            <div>
+              <h3>La fotometría se mide; el color se deriva y la temperatura se estima</h3>
+              <div class="cols">
+                <div class="parece"><span class="k">Lo que parece</span><p>Que la cámara de Gaia “lee” la temperatura de cada estrella, como un termómetro.</p></div>
+                <div class="es"><span class="k">Lo que es</span><p>Gaia mide <strong>información fotométrica</strong>, de la que se deriva el color. La temperatura se <strong>estima después</strong>, mediante modelos y calibraciones. Es un valor inferido con método, no una medición directa del instrumento.</p></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="prec">
+            <div class="big-num">3</div>
+            <div>
+              <h3>El tamaño del punto no es una escala física</h3>
+              <div class="cols">
+                <div class="parece"><span class="k">Lo que parece</span><p>Que una estrella dibujada más grande es, proporcionalmente, más luminosa o más grande en el cielo.</p></div>
+                <div class="es"><span class="k">Lo que es</span><p>El tamaño del punto representa el <strong>flujo luminoso registrado</strong>, pero la ESA además <strong>aumentó ligeramente la visibilidad de las estrellas débiles</strong> para que no desaparecieran del cuadro. El tamaño visual es una codificación útil, no una escala física literal.</p></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="prec">
+            <div class="big-num">4</div>
+            <div>
+              <h3>No escuchas las estrellas: escuchas una traducción</h3>
+              <div class="cols">
+                <div class="parece"><span class="k">Lo que parece</span><p>Que las estrellas emiten ese sonido y Gaia lo grabó, como un micrófono en el espacio.</p></div>
+                <div class="es"><span class="k">Lo que es</span><p>En el espacio no viaja ese sonido. Lo que oyes es una <strong>sonificación</strong>: datos astronómicos traducidos a parámetros acústicos según un código explícito. El sonido es una representación codificada de información sobre las estrellas — no las estrellas “en sí”.</p></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= SONIFICACIÓN ================= -->
+      <section aria-labelledby="h-sonido">
+        <div class="sec-head">
+          <p class="kicker">Escuchar la traducción</p>
+          <h2 id="h-sonido">¿Qué estás escuchando realmente?</h2>
+          <p>
+            En la banda sonora del video de la ESA suenan las <strong>100 estrellas más brillantes</strong>,
+            interpretadas por cuatro instrumentos de coro sintetizado. Cada propiedad medida se asignó
+            a un parámetro del sonido. Es un código — y como todo código, se puede leer:
+          </p>
+        </div>
+
+        <div class="soni-panel">
+          <div class="soni-map">
+            <h3>El código de la ESA · dato → sonido</h3>
+            <div class="map-rows">
+              <div class="map-row"><b>Brillo → tono y volumen base</b><br /><span>Estrella brillante: tono grave. Estrella débil: tono agudo.</span></div>
+              <div class="map-row"><b>Posición en el cielo → panorama estéreo</b><br /><span>La estrella suena a la izquierda o a la derecha según dónde está.</span></div>
+              <div class="map-row"><b>Color → timbre</b><br /><span>La temperatura estimada tiñe el carácter del instrumento.</span></div>
+              <div class="map-row"><b>Distancia → volumen de los pulsos</b><br /><span>La pista de paralaje pulsa con ritmo anual: un pulso por año.</span></div>
+              <div class="map-row"><b>Movimiento propio → volumen del acorde</b><br /><span>Un acorde sostenido, sin ritmo: cuanto más rápido se mueve la estrella, más fuerte suena.</span></div>
+            </div>
+          </div>
+
+          <div class="star-grid" id="starGrid" aria-label="Estrellas de demostración: pulsa una para escuchar su traducción"></div>
+
+          <div class="soni-actions">
+            <button class="btn" id="btnChord" type="button" aria-pressed="false">▶ Acorde de movimiento propio</button>
+            <button class="btn" id="btnPulse" type="button" aria-pressed="false">▶ Pulsos de paralaje (1 por año)</button>
+            <button class="btn" id="btnStop" type="button" aria-pressed="false">Detener</button>
+          </div>
+          <p class="soni-readout" id="soniReadout" aria-live="polite">Elige una estrella para escuchar cómo se traduce.</p>
+          <p class="soni-note">
+            <strong>Demostración propia</strong>, generada en tu navegador con Web Audio siguiendo el
+            esquema de mapeo que describe la ESA — no es el audio original del video. Las seis estrellas
+            son ejemplos ilustrativos, no registros del catálogo. Fíjate en lo que ocurre al escuchar:
+            oyes <em>información sobre</em> estrellas, en otro lenguaje. Esa distancia entre el dato y
+            el sonido es exactamente el tema.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= CONSERVA / TRANSFORMA / DEJA FUERA ================= -->
+      <section aria-labelledby="h-ctf">
+        <div class="sec-head">
+          <p class="kicker">La pregunta interesante</p>
+          <h2 id="h-ctf">Qué conserva, qué transforma, qué deja fuera</h2>
+          <p>
+            La animación <strong>no es falsa</strong> porque amplifique los movimientos. Tampoco es una
+            reproducción literal del cielo. Es una representación construida a partir de observaciones,
+            con transformaciones documentadas. Toda representación puede auditarse con tres preguntas:
+          </p>
+        </div>
+        <div class="ctf">
+          <div class="col">
+            <h3>Conserva</h3>
+            <p class="sub">Lo que pasa de la medición a la imagen sin cambiar de naturaleza.</p>
+            <ul>
+              <li><b>Las posiciones relativas</b> de las estrellas sobre el cielo.</li>
+              <li><b>La dirección y el ritmo relativo</b> de los desplazamientos: quién se mueve más, y hacia dónde.</li>
+              <li><b>El orden de brillo</b>: las más luminosas siguen siéndolo en el cuadro.</li>
+              <li><b>Las diferencias de color</b> derivadas de la fotometría.</li>
+              <li><b>El ritmo anual del paralaje</b>, convertido en pulsos audibles.</li>
+            </ul>
+          </div>
+          <div class="col">
+            <h3>Transforma</h3>
+            <p class="sub">Lo que cambia de escala o de lenguaje, por decisión explícita.</p>
+            <ul>
+              <li><b>La escala angular</b>: paralaje ×500.000 y movimiento propio ×100.000.</li>
+              <li><b>El flujo luminoso</b> → tamaño del punto, con refuerzo para las débiles.</li>
+              <li><b>El brillo</b> → tono musical (grave/agudo) y volumen.</li>
+              <li><b>El color</b> → timbre del instrumento.</li>
+              <li><b>La posición</b> → panorama estéreo, izquierda y derecha.</li>
+            </ul>
+          </div>
+          <div class="col">
+            <h3>Deja fuera</h3>
+            <p class="sub">Lo que la representación no contiene, aunque la imagen parezca completa.</p>
+            <ul>
+              <li><b>La velocidad radial</b>: sin espectroscopía, el baile es solo la sombra plana del movimiento 3D.</li>
+              <li><b>El sonido real</b>: no hay ninguno; hay una codificación.</li>
+              <li><b>La escala física literal</b> del tamaño de los puntos.</li>
+              <li><b>La temperatura como medición</b>: lo que hay es una estimación modelada.</li>
+              <li><b>Todo lo no medido</b>: la estrella como objeto físico completo nunca entra en el cuadro.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CIERRE ================= -->
+      <div class="closing">
+        <p class="kicker">El terreno</p>
+        <blockquote style="margin-top:14px">
+          “¿Qué propiedades del objeto <em>conserva</em> una representación,
+          cuáles <em>transforma</em> y cuáles <em>deja fuera</em>?”
+        </blockquote>
+        <p>
+          No hace falta acusar a la ciencia de confundir sus modelos con la realidad. Basta mirar un
+          ejemplo extraordinariamente riguroso — este — y distinguir, paso a paso, entre
+          <strong>el fenómeno observado y la representación que hacemos de él</strong>. La representación
+          no es el fenómeno; es una construcción con reglas, y su honestidad está en que las reglas
+          puedan leerse.
+        </p>
+        <p>
+          La sonificación lo deja al desnudo: puedes <em>escuchar</em> una propiedad convertida en
+          sonido y preguntarte qué estás escuchando realmente. No las estrellas en sí, sino
+          información sobre ellas, traducida a otro lenguaje.
+        </p>
+        <div class="thesis" aria-label="Distinciones centrales">
+          <span>FENÓMENO <i>≠</i> MEDICIÓN</span>
+          <span>MEDICIÓN <i>≠</i> REPRESENTACIÓN</span>
+          <span>REPRESENTACIÓN <i>≠</i> REALIDAD</span>
+        </div>
+      </div>
+
+      <footer>
+        <h3>Fuentes y créditos</h3>
+        <ul>
+          <li>Fuente principal: ESA, <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-sees-and-hears-stars-dancing-across-the-sky" target="_blank" rel="noopener">“Gaia sees – and hears – stars dancing across the sky”</a>, publicado el 2 de diciembre de 2026, junto con el Gaia Data Release 4. De su ficha técnica proceden la muestra de 8.000 estrellas, el periodo 2014–2020, las amplificaciones ×500.000 y ×100.000 y el esquema de sonificación.</li>
+          <li>Imagen del cielo completo: ESA/Gaia/DPAC. Ilustración de la nave Gaia: ESA. Ambas reproducidas desde el material multimedia oficial de la ESA.</li>
+        </ul>
+        <p>
+          El laboratorio visual y la demostración de sonificación de esta página son recreaciones
+          ilustrativas construidas para explorar el argumento: usan estrellas sintéticas y el esquema
+          de mapeo descrito por la ESA, no datos ni audio originales de la misión.
+        </p>
+        <p class="credit">
+          <strong>Un trabajo de StarkCore Labs</strong><span class="by">, de Luis Alberto Burciaga Miker.</span>
+        </p>
+      </footer>
+    </main>
+
+    <script>
+    (function () {
+      "use strict";
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* =============== LAB: STAR FIELD =============== */
+      var canvas = document.getElementById("sky");
+      var ctx = canvas.getContext("2d");
+      var W = 0, H = 0, DPR = 1;
+
+      var COLORS = [
+        { c: "#a9c8ff", w: 0.18 },  // azul
+        { c: "#dfe9ff", w: 0.30 },  // blanca azulada
+        { c: "#ffffff", w: 0.24 },  // blanca
+        { c: "#ffe9b8", w: 0.16 },  // amarilla
+        { c: "#ffc98a", w: 0.08 },  // naranja
+        { c: "#ff9d7a", w: 0.04 }   // roja
+      ];
+      function pickColor() {
+        var r = Math.random(), acc = 0;
+        for (var i = 0; i < COLORS.length; i++) { acc += COLORS[i].w; if (r <= acc) return COLORS[i].c; }
+        return "#ffffff";
+      }
+
+      var stars = [];
+      function seedStars() {
+        stars = [];
+        var N = 240;
+        for (var i = 0; i < N; i++) {
+          // densidad mayor cerca de la banda galáctica (centro vertical, con dispersión gaussiana aprox.)
+          var gy = 0.5 + ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 0.85;
+          var bright = Math.pow(Math.random(), 2.2);
+          stars.push({
+            x: Math.random(), y: Math.min(0.98, Math.max(0.02, gy)),
+            r: 0.6 + bright * 2.1,
+            color: pickColor(),
+            pmx: (Math.random() - 0.5) * 2,   // dirección del movimiento propio
+            pmy: (Math.random() - 0.5) * 2,
+            pms: 0.25 + Math.random() * 1.0,  // rapidez relativa
+            par: 0.4 + Math.random() * 1.6,   // amplitud relativa del paralaje
+            phase: Math.random() * Math.PI * 2,
+            tw: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      var ampPar = 500000, ampPm = 100000;
+      var playing = !reduced;
+      var simMonths = 0; // 0..66, bucle
+      var lastTs = null;
+      var rafId = null;
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        var rect = canvas.getBoundingClientRect();
+        W = rect.width; H = rect.height;
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        paint(true);
+      }
+
+      var clockOut = document.getElementById("clockOut");
+      function paint(clearAll) {
+        ctx.fillStyle = clearAll ? "#060b18" : "rgba(6,11,24,0.30)";
+        ctx.fillRect(0, 0, W, H);
+        if (clearAll) {
+          // eclíptica: línea curva discontinua, como en el video de la ESA
+          ctx.save();
+          ctx.strokeStyle = "rgba(232,179,75,0.5)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([7, 7]);
+          ctx.beginPath();
+          for (var x = 0; x <= W; x += 8) {
+            var y = H * 0.30 + Math.sin((x / W) * Math.PI) * H * 0.10;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(232,179,75,0.75)";
+          ctx.font = "11px 'IBM Plex Mono', monospace";
+          ctx.fillText("eclíptica", 14, H * 0.30 - 10);
+          ctx.restore();
+        }
+        var parScale = ampPar / 500000;   // 1 = como la ESA
+        var pmScale = ampPm / 100000;
+        var yearPhase = (simMonths / 12) * Math.PI * 2;
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          // deriva acumulada del movimiento propio a lo largo de los 66 meses
+          var drift = (simMonths / 66) * 46 * pmScale; // px al final del periodo, a escala ESA
+          var dx = s.pmx * s.pms * drift;
+          var dy = s.pmy * s.pms * drift;
+          // bamboleo de paralaje: elipse anual
+          var px = Math.cos(yearPhase + s.phase) * 7 * s.par * parScale;
+          var py = Math.sin(yearPhase + s.phase) * 3.2 * s.par * parScale;
+          var x = s.x * W + dx + px;
+          var y = s.y * H + dy + py;
+          x = ((x % W) + W) % W; y = ((y % H) + H) % H;
+          var tw = 0.82 + 0.18 * Math.sin(s.tw + simMonths * 0.7);
+          ctx.globalAlpha = tw;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(x, y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          if (s.r > 1.9) { // halo suave en las brillantes
+            ctx.globalAlpha = 0.16 * tw;
+            ctx.beginPath();
+            ctx.arc(x, y, s.r * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+        clockOut.textContent = "mes " + Math.floor(simMonths) + " de 66";
+      }
+
+      function frame(ts) {
+        if (!playing) { rafId = null; lastTs = null; return; }
+        if (lastTs === null) lastTs = ts;
+        var dt = Math.min((ts - lastTs) / 1000, 0.05);
+        lastTs = ts;
+        simMonths += dt * (66 / 36); // el ciclo completo dura ~36 s
+        if (simMonths >= 66) { simMonths = 0; paint(true); }
+        paint(false);
+        rafId = requestAnimationFrame(frame);
+      }
+
+      var btnPlay = document.getElementById("btnPlay");
+      function setPlaying(p) {
+        playing = p;
+        btnPlay.textContent = p ? "Pausar" : "Reproducir";
+        btnPlay.setAttribute("aria-pressed", p ? "true" : "false");
+        if (p) {
+          lastTs = null;
+          if (rafId === null) rafId = requestAnimationFrame(frame);
+        } else if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+          lastTs = null;
+        }
+      }
+      btnPlay.addEventListener("click", function () { setPlaying(!playing); });
+
+      function fmt(n) { return Math.round(n).toLocaleString("es-ES"); }
+      function sliderToAmp(v, max) {
+        // escala logarítmica: 0 -> 1, 100 -> max
+        return Math.pow(max, v / 100);
+      }
+      var ampParIn = document.getElementById("ampPar");
+      var ampPmIn = document.getElementById("ampPm");
+      var ampParOut = document.getElementById("ampParOut");
+      var ampPmOut = document.getElementById("ampPmOut");
+      function syncAmps() {
+        ampPar = sliderToAmp(parseFloat(ampParIn.value), 500000);
+        ampPm = sliderToAmp(parseFloat(ampPmIn.value), 100000);
+        ampParOut.textContent = "×" + fmt(ampPar);
+        ampPmOut.textContent = "×" + fmt(ampPm);
+        paint(true);
+      }
+      ampParIn.addEventListener("input", syncAmps);
+      ampPmIn.addEventListener("input", syncAmps);
+
+      document.getElementById("btnReal").addEventListener("click", function () {
+        ampParIn.value = 0; ampPmIn.value = 0; syncAmps();
+      });
+      document.getElementById("btnEsa").addEventListener("click", function () {
+        ampParIn.value = 100; ampPmIn.value = 100; syncAmps();
+      });
+
+      seedStars();
+      if (window.ResizeObserver) {
+        new ResizeObserver(function () { resize(); }).observe(canvas);
+      } else {
+        window.addEventListener("resize", resize);
+      }
+      resize();
+      syncAmps();
+      setPlaying(!reduced);
+      btnPlay.textContent = playing ? "Pausar" : "Reproducir";
+
+      /* =============== CHAIN STEPPER =============== */
+      var CHAIN = [
+        {
+          name: "La estrella",
+          what: "El fenómeno: una estrella real, con posición, movimiento espacial completo, temperatura y brillo propios. Todo lo demás en la cadena es una versión parcial de esto.",
+          keeps: "— (es el origen: todavía no hay representación, solo el objeto).",
+          rule: "Ninguna todavía. La cadena empieza porque la estrella <strong>emite luz</strong>: eso es lo único que viajará hasta nosotros.",
+          loses: "Casi todo de ella nunca llegará: solo recibimos la luz que escapa en nuestra dirección."
+        },
+        {
+          name: "La luz recibida",
+          what: "Los fotones viajan durante años o milenios y una fracción diminuta alcanza el punto donde orbita Gaia. La luz es el único mensajero disponible.",
+          keeps: "La <strong>dirección de llegada</strong> (de ahí saldrá la posición), el <strong>flujo</strong> (de ahí el brillo) y la <strong>distribución de colores</strong> de la luz.",
+          rule: "La física de la propagación: la luz no miente sobre su dirección ni sobre su energía, pero llega <strong>atenuada y enrojecida</strong> por el polvo interestelar.",
+          loses: "La componente del movimiento a lo largo de la línea de visión no viene escrita en la dirección de la luz: hará falta el espectro."
+        },
+        {
+          name: "La señal instrumental",
+          what: "Los telescopios de Gaia enfocan la luz sobre su cámara de mil millones de píxeles y la convierten en señal eléctrica: cuentas digitales con sello de tiempo.",
+          keeps: "La señal conserva la información de la luz en forma <strong>medible y archivable</strong>: ya no es luz, es un registro.",
+          rule: "La calibración del instrumento: cada detector tiene ruido, deriva y sesgos que deben <strong>modelarse y corregirse</strong>. La señal cruda no es todavía una medición.",
+          loses: "Resolución y pureza: el ruido instrumental pone un suelo a la precisión de todo lo que sigue."
+        },
+        {
+          name: "Las mediciones",
+          what: "Del registro se extraen dos familias: astrometría —posición, paralaje y movimiento propio— y fotometría —flujo y color—. Con visitas repetidas durante años, los desplazamientos mínimos se vuelven medibles.",
+          keeps: "Cantidades con <strong>unidad, valor e incertidumbre</strong>: el desplazamiento angular, la distancia por paralaje, el color fotométrico.",
+          rule: "La geometría y la estadística: el paralaje se deduce del bamboleo anual; el movimiento propio, de la deriva sostenida. Cada cifra declara <strong>su margen de error</strong>.",
+          loses: "La temperatura todavía no está: hay color medido, no temperatura. Y la velocidad radial sigue fuera, esperando a la espectroscopía."
+        },
+        {
+          name: "El procesamiento",
+          what: "Los datos de miles de millones de fuentes se cruzan, se limpian y se ajustan con modelos. Aquí nace el catálogo — el Data Release 4 — y aquí se estima lo que no se midió directamente.",
+          keeps: "La <strong>trazabilidad</strong>: cada valor del catálogo puede remontarse a observaciones concretas y a una versión del procesamiento.",
+          rule: "Modelos y calibraciones explícitos: la temperatura se <strong>estima</strong> ajustando el color observado a modelos de atmósferas estelares. Inferencia legítima, pero inferencia.",
+          loses: "Lo que el modelo no contempla, el catálogo no lo ve: toda estimación hereda los supuestos de su modelo."
+        },
+        {
+          name: "Visualización y sonificación",
+          what: "El último paso traduce el catálogo a imagen y sonido: puntos que se mueven en un mapa del cielo y notas en una banda sonora. Es el paso que el público ve — y el que más decisiones concentra.",
+          keeps: "Las <strong>relaciones</strong>: posiciones relativas, direcciones de movimiento, orden de brillo, diferencias de color, el ritmo anual del paralaje.",
+          rule: "Decisiones documentadas: amplificar ×500.000 y ×100.000, reforzar a las estrellas débiles, mapear brillo→tono, color→timbre, posición→estéreo. La ficha técnica de la ESA las declara.",
+          loses: "La escala literal y el silencio real del espacio: lo que llega al ojo y al oído es un <strong>código</strong>, no el fenómeno."
+        }
+      ];
+      var stepsEl = document.getElementById("chainSteps");
+      var cTitle = document.getElementById("chainTitle");
+      var cWhat = document.getElementById("chainWhat");
+      var cKeeps = document.getElementById("chainKeeps");
+      var cRule = document.getElementById("chainRule");
+      var cLoses = document.getElementById("chainLoses");
+      var stepBtns = [];
+      CHAIN.forEach(function (step, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "step-btn";
+        b.setAttribute("role", "tab");
+        b.innerHTML = '<span class="num">0' + (i + 1) + "</span> " + step.name;
+        b.addEventListener("click", function () { selectStep(i); });
+        stepsEl.appendChild(b);
+        stepBtns.push(b);
+      });
+      function selectStep(i) {
+        var s = CHAIN[i];
+        stepBtns.forEach(function (b, j) { b.setAttribute("aria-selected", j === i ? "true" : "false"); });
+        cTitle.textContent = "0" + (i + 1) + " · " + s.name;
+        cWhat.textContent = s.what;
+        cKeeps.innerHTML = s.keeps;
+        cRule.innerHTML = s.rule;
+        cLoses.innerHTML = s.loses;
+      }
+      selectStep(0);
+
+      /* =============== SONIFICATION DEMO =============== */
+      var DEMO_STARS = [
+        { name: "Azul",        desc: "muy caliente · muy brillante", color: "#7db4ff", freq: 130.81, wave: "sine",     pan: -0.7, pm: 0.35, dist: 0.9 },
+        { name: "Blanca",      desc: "caliente · brillante",         color: "#eef3ff", freq: 196.00, wave: "triangle", pan: -0.35, pm: 0.8, dist: 0.55 },
+        { name: "Amarilla",    desc: "tipo solar · brillo medio",    color: "#ffd97a", freq: 261.63, wave: "sine",     pan: 0.0, pm: 1.0, dist: 0.75 },
+        { name: "Naranja",     desc: "templada · tenue",             color: "#ffb066", freq: 392.00, wave: "triangle", pan: 0.35, pm: 0.5, dist: 0.4 },
+        { name: "Roja",        desc: "fría · débil",                 color: "#ff8a70", freq: 587.33, wave: "sawtooth", pan: 0.7, pm: 0.65, dist: 0.3 },
+        { name: "Azul pálida", desc: "caliente · lejana y débil",    color: "#b9d2ff", freq: 783.99, wave: "sine",     pan: 0.9, pm: 0.2, dist: 0.15 }
+      ];
+      var actx = null, master = null, activeNodes = [];
+      var readout = document.getElementById("soniReadout");
+      var grid = document.getElementById("starGrid");
+
+      function ensureAudio() {
+        if (!actx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          actx = new AC();
+          master = actx.createGain();
+          master.gain.value = 0.9;
+          master.connect(actx.destination);
+        }
+        if (actx.state === "suspended") {
+          var resumePromise = actx.resume();
+          if (resumePromise && typeof resumePromise.catch === "function") {
+            resumePromise.catch(function (err) {
+              if (window.console && console.warn) console.warn("No se pudo reanudar el audio:", err);
+            });
+          }
+        }
+      }
+      function stopAll() {
+        if (actx) {
+          activeNodes.forEach(function (n) {
+            try { n.gain.gain.cancelScheduledValues(actx.currentTime); n.gain.gain.setTargetAtTime(0, actx.currentTime, 0.05); } catch (e) {}
+            try { n.osc.stop(actx.currentTime + 0.3); } catch (e) {}
+          });
+        }
+        activeNodes = [];
+        var btns = grid.querySelectorAll(".star-btn");
+        btns.forEach(function (b) { b.classList.remove("playing"); b.setAttribute("aria-pressed", "false"); });
+        var chordBtn = document.getElementById("btnChord");
+        var pulseBtn = document.getElementById("btnPulse");
+        if (chordBtn) chordBtn.setAttribute("aria-pressed", "false");
+        if (pulseBtn) pulseBtn.setAttribute("aria-pressed", "false");
+      }
+      function playTone(star, dur, vol, when) {
+        var t0 = when || actx.currentTime;
+        var osc = actx.createOscillator();
+        osc.type = star.wave;
+        osc.frequency.value = star.freq;
+        var filt = actx.createBiquadFilter();
+        filt.type = "lowpass";
+        filt.frequency.value = star.wave === "sawtooth" ? 1400 : 6000;
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + 0.25);
+        g.gain.setValueAtTime(vol, t0 + Math.max(0.3, dur - 0.6));
+        g.gain.linearRampToValueAtTime(0, t0 + dur);
+        var pan = actx.createStereoPanner ? actx.createStereoPanner() : null;
+        osc.connect(filt); filt.connect(g);
+        if (pan) { pan.pan.value = star.pan; g.connect(pan); pan.connect(master); }
+        else { g.connect(master); }
+        osc.start(t0); osc.stop(t0 + dur + 0.1);
+        activeNodes.push({ osc: osc, gain: g });
+        return osc;
+      }
+
+      DEMO_STARS.forEach(function (star) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "star-btn";
+        b.setAttribute("aria-pressed", "false");
+        b.innerHTML = '<span class="dot" style="background:' + star.color + '"></span><span class="nm">' + star.name + "</span>" +
+          '<span class="meta">' + star.desc + "<br>" + Math.round(star.freq) + " Hz · panorama " +
+          (star.pan === 0 ? "centro" : (star.pan < 0 ? "izquierda" : "derecha")) + "</span>";
+        b.addEventListener("click", function () {
+          ensureAudio(); stopAll();
+          b.classList.add("playing");
+          b.setAttribute("aria-pressed", "true");
+          var osc = playTone(star, 2.4, 0.22, actx.currentTime);
+          readout.innerHTML = "Sonando: <b>" + star.name + "</b>: brillo → tono de " + Math.round(star.freq) +
+            " Hz · color → timbre · posición → " + (star.pan === 0 ? "centro" : (star.pan < 0 ? "izquierda" : "derecha")) + ".";
+          osc.onended = function () { b.classList.remove("playing"); b.setAttribute("aria-pressed", "false"); };
+        });
+        grid.appendChild(b);
+      });
+
+      document.getElementById("btnChord").addEventListener("click", function () {
+        ensureAudio(); stopAll();
+        var chordBtn = this;
+        chordBtn.setAttribute("aria-pressed", "true");
+        var t0 = actx.currentTime;
+        DEMO_STARS.forEach(function (star) { playTone(star, 5, 0.05 + star.pm * 0.16, t0); });
+        readout.innerHTML = "Sonando: acorde sostenido de <b>movimiento propio</b>: sin ritmo, como en la pista de la ESA. Las estrellas que más fuerte suenan son las que <b>más rápido se desplazan</b> sobre el cielo.";
+        window.setTimeout(function () { chordBtn.setAttribute("aria-pressed", "false"); }, 5300);
+      });
+      document.getElementById("btnPulse").addEventListener("click", function () {
+        ensureAudio(); stopAll();
+        var pulseBtn = this;
+        pulseBtn.setAttribute("aria-pressed", "true");
+        var t0 = actx.currentTime;
+        for (var yr = 0; yr < 4; yr++) {
+          DEMO_STARS.forEach(function (star, i) {
+            playTone(star, 0.55, 0.04 + star.dist * 0.20, t0 + yr * 1.15 + i * 0.07);
+          });
+        }
+        readout.innerHTML = "Sonando: pulsos de <b>paralaje</b>: un pulso por año, como en la pista de la ESA. El volumen de cada pulso codifica la <b>distancia</b>: las cercanas golpean más fuerte.";
+        window.setTimeout(function () { pulseBtn.setAttribute("aria-pressed", "false"); }, 5200);
+      });
+      document.getElementById("btnStop").addEventListener("click", function () {
+        if (actx) stopAll();
+        readout.textContent = "Silencio. El espacio, sin traducción, suena así.";
+      });
+    })();
+    </script>
+  </body>
+</html>
